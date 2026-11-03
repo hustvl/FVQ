@@ -390,17 +390,11 @@ python -m unittest discover -s tests -v
 If you find this work useful, please cite our paper:
 
 ```bibtex
-@misc{zou2026discrete,
-  title         = {Can Discrete Tokens Serve as Semantically Lossless
-                   Representations of Visual Signals?},
-  author        = {Zou, Jialv and Li, Xiaotong and Yue, Zhengrong and
-                   Huang, Xu and Luo, Yaxin and Yan, Wenhao and Li, Haodong
-                   and Liu, Wenyu and Wang, Xinggang},
-  year          = {2026},
-  eprint        = {2610.37662},
-  archivePrefix = {arXiv},
-  primaryClass  = {cs.CV},
-  url           = {https://arxiv.org/abs/2610.37662}
+@article{zou2026can,
+  title={Can Discrete Tokens Serve as Semantically Lossless Representations of Visual Signals?},
+  author={Zou, Jialv and Li, Xiaotong and Yue, Zhengrong and Huang, Xu and Luo, Yaxin and Yan, Wenhao and Li, Haodong and Liu, Wenyu and Wang, Xinggang},
+  journal={arXiv preprint arXiv:2610.37662},
+  year={2026}
 }
 ```
 
