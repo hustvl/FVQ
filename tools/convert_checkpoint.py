@@ -47,7 +47,10 @@ def map_tokenizer_key(key):
 def export_tokenizer(args):
     config = json.loads((args.vision / "config.json").read_text())
     config = config.get("vision_config", config)
-    model = FVQTokenizer(tokenizer_config(config, decoder=True))
+    # Match the rotary precision embedded in VLM exports so both emit identical IDs.
+    export_config = tokenizer_config(config, decoder=True)
+    export_config["vision_rotary"] = "fp32_cpu"
+    model = FVQTokenizer(export_config)
     if args.source.suffix == ".safetensors":
         from safetensors.torch import load_file
         state = load_file(str(args.source))

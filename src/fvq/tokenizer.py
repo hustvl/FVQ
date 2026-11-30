@@ -87,7 +87,16 @@ class FVQTokenizer(nn.Module):
         config = json.loads((path / "fvq_config.json").read_text())
         model = cls(config)
         state = load_file(str(path / "fvq.safetensors"))
-        model.load_state_dict(state, strict=True)
+        # Codebook EMA statistics are only needed to continue training and may be omitted.
+        ema = (".embed_ema", ".cluster_size_ema", ".ema_usage")
+        missing, unexpected = model.load_state_dict(state, strict=False)
+        if unexpected or any(not k.endswith(ema) for k in missing):
+            raise RuntimeError(f"Checkpoint mismatch: missing={missing}, unexpected={unexpected}")
+        if missing:
+            with torch.no_grad():
+                for cb in model.quantizer.codebooks:
+                    cb.embed_ema.copy_(cb.embedding.weight)
+                    cb.cluster_size_ema.fill_(1)
         return model.to(device=device, dtype=dtype).eval()
 
     def save_pretrained(self, path):

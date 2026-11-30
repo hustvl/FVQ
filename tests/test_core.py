@@ -6,6 +6,7 @@ import sys
 
 import torch
 from PIL import Image
+from safetensors.torch import load_file, save_file
 from fvq.quantizer import FactorizedVQ
 from fvq.processing import ImageProcessor
 
@@ -63,6 +64,31 @@ class CoreTests(unittest.TestCase):
         self.assertTrue(torch.equal(out1, out2))
         for key,value in q.state_dict().items():
             self.assertTrue(torch.equal(value, clone.state_dict()[key]), key)
+
+    def test_tokenizer_loads_without_ema_buffers(self):
+        config = {'vision': {'depth':1, 'hidden_size':32, 'intermediate_size':64,
+                  'num_heads':4, 'patch_size':16, 'temporal_patch_size':2,
+                  'spatial_merge_size':2, 'num_position_embeddings':16,
+                  'out_hidden_size':32, 'deepstack_visual_indexes':[]},
+                  'quantizer': {'groups':4,'group_dim':16,'size':16,'output_dim':None}, 'decoder':None}
+        tokenizer = FVQTokenizer(config).eval()
+        batch = ImageProcessor(min_pixels=1024,max_pixels=1024)([Image.new('RGB',(32,32),'white')])
+        expected = tokenizer.encode(batch['pixel_values'], batch['grid_thw'])
+        ema = ('.embed_ema', '.cluster_size_ema', '.ema_usage')
+        with tempfile.TemporaryDirectory() as tmp:
+            tokenizer.save_pretrained(tmp)
+            weights = Path(tmp)/'fvq.safetensors'
+            state = load_file(str(weights))
+            save_file({k:v for k,v in state.items() if not k.endswith(ema)}, str(weights))
+            restored = FVQTokenizer.from_pretrained(tmp)
+            self.assertTrue(torch.equal(expected, restored.encode(batch['pixel_values'], batch['grid_thw'])))
+            for cb in restored.quantizer.codebooks:
+                self.assertTrue(torch.equal(cb.embed_ema, cb.embedding.weight))
+            # Only the EMA statistics may be omitted; any other missing tensor is an error.
+            broken = {k:v for k,v in state.items() if not k.endswith(ema) and k != 'post_norm.weight'}
+            save_file(broken, str(weights))
+            with self.assertRaises(RuntimeError):
+                FVQTokenizer.from_pretrained(tmp)
 
     def test_decoder_backward_and_image_grouping(self):
         decoder = FeatureDecoder(dim=32, output_dim=8, depth=1, heads=4, base_grid=2)
